@@ -19,18 +19,9 @@ The goal is bigger than recall scores: an **"external cortex"** that gives a com
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A[Live chat] -->|every message kept, nothing thrown away| B[Wake: fast capture]
-    B --> C[(Episodic log)]
-    C -->|offline| D[Sleep: the Dream]
-    D --> E[Memory tree<br/>topics · branches · memories]
-    D --> F[Facts, lessons, changes over time]
-    G[New question] --> H[Recall: route through the tree]
-    E --> H
-    F --> H
-    H --> I[Compact memory block] --> J[Any LLM answers]
-```
+<p align="center">
+  <img src="images/how_it_works.svg" alt="How it works: live chat is captured verbatim (wake) into an episodic log; offline, the Dream builds a memory tree plus facts and lessons; a new question is routed through the tree (recall) into a compact, dated memory block that any LLM can answer from" width="820">
+</p>
 
 - **Wake** stays light and fast: every message is stored verbatim, even "hey".
 - **Sleep (the Dream)** does the heavy thinking offline: it files memories by meaning into a growing tree, notices when something has changed ("I sold the V8" → the old fact gets an end date, never deleted), and writes down lessons from corrected mistakes.

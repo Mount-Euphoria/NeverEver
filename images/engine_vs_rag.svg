@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 320" width="100%" preserveAspectRatio="xMinYMin meet" role="img" aria-label="LongMemEval-S accuracy, same reader and same block size: plain RAG vs the Dream Engine">
+<style>.t{font-family:system-ui,Segoe UI,sans-serif}</style>
+<rect width="700" height="320" fill="#ffffff"/>
+<text class="t" x="20" y="30" font-size="17" font-weight="650" fill="#191919">Same model, same amount of text: what the memory engine adds</text>
+<text class="t" x="20" y="50" font-size="12.5" fill="#666666">LongMemEval-S, all 500 questions, thinking on, one seed, gpt-oss:20b grader</text>
+<line x1="110.0" y1="86" x2="110.0" y2="296" stroke="#e6e6e6" stroke-width="1"/>
+<text class="t" x="110.0" y="302" font-size="11" fill="#666666" text-anchor="middle">0%</text>
+<line x1="227.5" y1="86" x2="227.5" y2="296" stroke="#e6e6e6" stroke-width="1"/>
+<text class="t" x="227.5" y="302" font-size="11" fill="#666666" text-anchor="middle">25%</text>
+<line x1="345.0" y1="86" x2="345.0" y2="296" stroke="#e6e6e6" stroke-width="1"/>
+<text class="t" x="345.0" y="302" font-size="11" fill="#666666" text-anchor="middle">50%</text>
+<line x1="462.5" y1="86" x2="462.5" y2="296" stroke="#e6e6e6" stroke-width="1"/>
+<text class="t" x="462.5" y="302" font-size="11" fill="#666666" text-anchor="middle">75%</text>
+<line x1="580.0" y1="86" x2="580.0" y2="296" stroke="#e6e6e6" stroke-width="1"/>
+<text class="t" x="580.0" y="302" font-size="11" fill="#666666" text-anchor="middle">100%</text>
+<text class="t" x="98" y="116" font-size="13" fill="#191919" text-anchor="end">qwen3:0.6b</text>
+<path d="M110,92 h151.1 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-151.1 z" fill="#f47230"><title>qwen3:0.6b, plain RAG: 33.0%</title></path>
+<text class="t" x="271.1" y="108" font-size="12" fill="#191919">33.0%</text>
+<path d="M110,118 h194.3 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-194.3 z" fill="#257de0"><title>qwen3:0.6b, Dream Engine: 42.2%</title></path>
+<text class="t" x="314.3" y="134" font-size="12" fill="#191919">42.2%</text>
+<text class="t" x="680" y="131.0" font-size="13" font-weight="650" fill="#191919" text-anchor="end">+9.2 pts</text>
+<text class="t" x="98" y="190" font-size="13" fill="#191919" text-anchor="end">qwen3:1.7b</text>
+<path d="M110,166 h232.9 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-232.9 z" fill="#f47230"><title>qwen3:1.7b, plain RAG: 50.4%</title></path>
+<text class="t" x="352.9" y="182" font-size="12" fill="#191919">50.4%</text>
+<path d="M110,192 h295.9 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-295.9 z" fill="#257de0"><title>qwen3:1.7b, Dream Engine: 63.8%</title></path>
+<text class="t" x="415.9" y="208" font-size="12" fill="#191919">63.8%</text>
+<text class="t" x="680" y="205.0" font-size="13" font-weight="650" fill="#191919" text-anchor="end">+13.4 pts</text>
+<text class="t" x="98" y="264" font-size="13" fill="#191919" text-anchor="end">gemma4:12b</text>
+<path d="M110,240 h354.1 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-354.1 z" fill="#f47230"><title>gemma4:12b, plain RAG: 76.2%</title></path>
+<text class="t" x="474.1" y="256" font-size="12" fill="#191919">76.2%</text>
+<path d="M110,266 h408.7 a4,4 0 0 1 4,4 v14 a4,4 0 0 1 -4,4 h-408.7 z" fill="#257de0"><title>gemma4:12b, Dream Engine: 87.8%</title></path>
+<text class="t" x="528.7" y="282" font-size="12" fill="#191919">87.8%</text>
+<text class="t" x="680" y="279.0" font-size="13" font-weight="650" fill="#191919" text-anchor="end">+11.6 pts</text>
+<rect x="20" y="60" width="12" height="12" rx="3" fill="#f47230"/><text class="t" x="38" y="70" font-size="12" fill="#191919">plain vector RAG</text>
+<rect x="140" y="60" width="12" height="12" rx="3" fill="#257de0"/><text class="t" x="158" y="70" font-size="12" fill="#191919">Dream Engine</text>
+</svg>

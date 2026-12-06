@@ -1,0 +1,14 @@
+{
+ "leaves": 5032,
+ "leaves_in_tree": 4993,
+ "branches": 524,
+ "topics": 40,
+ "loose_branches": 411,
+ "chars": 5073776,
+ "approx_tokens": 1268444,
+ "days": [
+  "2023-05-20",
+  "2023-05-30"
+ ],
+ "bucket_branches": 0
+}

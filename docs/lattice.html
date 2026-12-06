@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dream Engine · fly through the memory lattice</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #05070c; color: #f0f3f6; overflow: hidden;
+               font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #graph { position: absolute; inset: 0; }
+  .panel { position: absolute; background: rgba(13,17,23,.82); border: 1px solid #30363d; border-radius: 10px; padding: 12px 14px; backdrop-filter: blur(4px); }
+  #top { left: 16px; top: 16px; max-width: 360px; }
+  h1 { font-size: 18px; margin: 0 0 4px; font-weight: 650; }
+  .sub { color: #a9b4c0; font-size: 12.5px; margin: 0 0 8px; }
+  .k { color: #ffcf4a; font-size: 11px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; margin-top: 8px; }
+  .q { font-weight: 600; margin: 2px 0 4px; }
+  .m { color: #a9b4c0; font-size: 12.5px; }
+  .gold-item { color: #a9b4c0; font-size: 12px; margin-top: 3px; cursor: pointer; }
+  .gold-item:hover { color: #ffe08a; }
+  button { font: inherit; font-size: 12.5px; border: 0; border-radius: 6px; padding: 6px 11px; cursor: pointer; font-weight: 650; margin: 8px 6px 0 0; }
+  .gold { background: #ffcf4a; color: #1b1300; }
+  .ghost { background: transparent; color: #f0f3f6; border: 1px solid #30363d; font-weight: 500; }
+  #legend { left: 16px; bottom: 16px; font-size: 12px; color: #a9b4c0; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 5px 0 10px; vertical-align: middle; }
+  #help { right: 16px; bottom: 16px; font-size: 12px; color: #a9b4c0; }
+  #help a { color: #58a6ff; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; color: #a9b4c0; }
+  .scene-tooltip { background: rgba(13,17,23,.95) !important; border: 1px solid #30363d; border-radius: 8px; padding: 6px 9px !important;
+                   max-width: 340px; white-space: normal !important; font: 12.5px/1.4 system-ui, sans-serif !important; }
+  @media (max-width: 700px) { #top { right: 16px; max-width: none; } #help { display: none; } .gold-item { display: none; } }
+</style>
+</head>
+<body>
+<div id="graph"></div>
+<div id="loading">growing the lattice…</div>
+<div class="panel" id="top">
+  <h1>Fly through one AI's memory</h1>
+  <p class="sub">Every point is one remembered message (<span id="n"></span> of them, about 1.27M tokens of chat), pulled into branches and topics by meaning while the engine "slept".</p>
+  <div class="k">The test question</div>
+  <div class="q" id="q"></div>
+  <div class="m" id="a"></div>
+  <div id="golds"></div>
+  <button class="gold" id="fly">Fly to the gold</button><button class="ghost" id="home">Overview</button>
+</div>
+<div class="panel" id="legend">
+  <span class="dot" style="background:#ffffff;margin-left:0"></span>core
+  <span class="dot" style="background:#ff9ad5"></span>topic
+  <span class="dot" style="background:#7ab8ff"></span>branch
+  <span class="dot" style="background:#3f6fb5"></span>memory
+  <span class="dot" style="background:#ffcf4a;box-shadow:0 0 6px #ffcf4a"></span>answer piece
+</div>
+<div class="panel" id="help">drag to orbit · scroll to fly in · right-drag to pan · click a point to fly to it<br>
+  <a href="index.html">flat tree view</a> · <a href="https://github.com/Mount-Euphoria/NeverEver">project page</a></div>
+<script type="importmap">
+{ "imports": { "three": "https://esm.sh/three@0.180.0", "three/": "https://esm.sh/three@0.180.0/" } }
+</script>
+<script type="module">
+import * as THREE from "three";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import ForceGraph3D from "https://esm.sh/3d-force-graph@1.77.0?deps=three@0.180.0";
+
+const esc = s => String(s || "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const [data, gold, st] = await Promise.all(["tree.json", "gold.json", "tree_stats.json"].map(f => fetch(f).then(r => r.json())));
+
+// tree -> graph (branches that are not in a topic hang off one "not yet in a topic" hub)
+const nodes = [], links = [];
+const isTopic = c => c.children && c.children.length && c.children[0].children;
+const add = (n, kind, parent) => {
+  const id = nodes.length; nodes.push({id, kind, name: n.name, date: n.date, gold: !!n.gold});
+  if (parent != null) links.push({source: parent, target: id});
+  return id;
+};
+const root = add({name: "the whole memory"}, "root", null);
+const hub = add({name: "branches not yet grouped into a topic"}, "topic", root);
+for (const c of data.children) {
+  const p = isTopic(c) ? add(c, "topic", root) : hub;
+  for (const b of (isTopic(c) ? c.children : [c])) {
+    const bi = add(b, "branch", p);
+    for (const l of b.children || []) add(l, "leaf", bi);
+  }
+}
+// mark the gold paths
+const parentOf = new Map(links.map(l => [l.target, l.source]));
+const goldIds = nodes.filter(n => n.gold).map(n => n.id), onPath = new Set();
+for (const g of goldIds) { let x = g; while (x != null) { onPath.add(x); x = parentOf.get(x); } }
+links.forEach(l => l.gold = onPath.has(l.source) && onPath.has(l.target));
+
+const COL = {root: "#ffffff", topic: "#ff9ad5", branch: "#5f9de8", leaf: "#335c99"};
+const SIZE = {root: 14, topic: 5, branch: 1.6, leaf: 0.35};
+const el = document.getElementById("graph");
+const G = new ForceGraph3D(el, {controlType: "orbit", rendererConfig: {antialias: true, alpha: false, preserveDrawingBuffer: location.search.includes("shot")}})
+  .backgroundColor("#05070c")
+  .graphData({nodes, links})
+  .nodeRelSize(4)
+  .nodeVal(n => n.gold ? 2.2 : n.kind === "leaf" ? SIZE.leaf : SIZE[n.kind])
+  .nodeColor(n => n.gold || (onPath.has(n.id) && n.kind !== "root") ? "#ffcf4a" : COL[n.kind])
+  .nodeOpacity(0.95)
+  .nodeResolution(8)
+  .nodeLabel(n => `<div style="color:${n.gold ? "#ffcf4a" : "#a9b4c0"};font-size:11px">${n.gold ? "answer piece" : n.kind === "leaf" ? "memory" : n.kind}${n.date ? " · " + n.date : ""}</div>${esc(n.name)}`)
+  .linkColor(l => l.gold ? "#ffcf4a" : "#2b4a7a")
+  .linkOpacity(0.22)
+  .linkWidth(l => l.gold ? 1.6 : 0)
+  .linkDirectionalParticles(l => l.gold ? 3 : 0)
+  .linkDirectionalParticleWidth(2.2)
+  .linkDirectionalParticleColor(() => "#fff1b8")
+  .linkDirectionalParticleSpeed(0.006)
+  .d3AlphaDecay(0.03)
+  .warmupTicks(60)
+  .cooldownTime(6000)
+  .onNodeClick(n => flyTo(n));
+const tk = l => (typeof l.target === "object" ? l.target : nodes[l.target]).kind;
+G.d3Force("link").distance(l => { const k = tk(l); return k === "leaf" ? 6 : k === "branch" ? 30 : 90; }).strength(l => tk(l) === "leaf" ? 1 : 0.6);
+G.d3Force("charge").strength(n => n.kind === "leaf" ? -4 : n.kind === "branch" ? -90 : -300);
+
+window.G = G;
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 1.1, 0.5, 0.55);
+G.postProcessingComposer().addPass(bloom);
+document.getElementById("loading").remove();
+
+function flyTo(n, dist = 60) {
+  const r = Math.hypot(n.x, n.y, n.z) || 1, k = 1 + dist / r;
+  G.cameraPosition({x: n.x * k, y: n.y * k, z: n.z * k}, n, 1800);
+}
+// slow drift until the visitor takes over
+let spin = true, ang = 0;
+const stop = () => { spin = false; };
+el.addEventListener("pointerdown", stop); el.addEventListener("wheel", stop, {passive: true});
+setTimeout(function rot() { if (!spin) return; ang += 0.0025; G.cameraPosition({x: 900 * Math.sin(ang), z: 900 * Math.cos(ang)}); requestAnimationFrame(rot); }, 1500);
+
+document.getElementById("n").textContent = nodes.filter(n => n.kind === "leaf").length.toLocaleString();
+document.getElementById("q").textContent = `"${gold.question}"`;
+const golds = goldIds.map(i => nodes[i]);
+const nb = new Set(golds.map(n => parentOf.get(n.id))).size;
+document.getElementById("a").innerHTML = `Answer: <b style="color:#ffcf4a">${esc(gold.answer)}</b>. The pieces were said in <b>${golds.length} different chats</b> and filed in <b>${nb} different branches</b>: follow the gold threads.`;
+document.getElementById("golds").innerHTML = golds.map((n, i) => `<div class="gold-item" data-i="${i}">• ${esc(n.name.slice(0, 80))}…</div>`).join("");
+document.querySelectorAll(".gold-item").forEach(d => d.onclick = () => { stop(); flyTo(golds[+d.dataset.i], 160); });
+let gi = 0;
+document.getElementById("fly").onclick = e => { stop(); flyTo(golds[gi % golds.length], 160); gi++; e.target.textContent = `Fly to the gold (${(gi % golds.length) + 1}/${golds.length})`; };
+document.getElementById("home").onclick = () => { stop(); G.cameraPosition({x: 0, y: 0, z: 900}, {x: 0, y: 0, z: 0}, 1500); };
+</script>
+</body>
+</html>

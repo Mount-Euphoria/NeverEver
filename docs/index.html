@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dream Engine · a memory tree, 1.2M tokens deep</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --surface-0: #0d1117;
+    --surface-1: #161b22;
+    --text-primary: #f0f3f6;
+    --text-secondary: #a9b4c0;
+    --ring: #30363d;
+    --accent: #58a6ff;
+    --gold: #ffcf4a;
+  }
+  html, body { margin: 0; min-height: 100%; background: var(--surface-0); color: var(--text-primary); }
+  body { font: 14px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  header { padding: 18px 24px 6px; max-width: 1100px; }
+  h1 { font-size: 22px; margin: 0 0 4px; font-weight: 650; }
+  .sub { color: var(--text-secondary); margin: 0; }
+  .stats { display: flex; gap: 28px; flex-wrap: wrap; padding: 12px 24px 4px; }
+  .stat b { display: block; font-size: 22px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--text-secondary); font-size: 12px; }
+  .bar { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; padding: 6px 24px; color: var(--text-secondary); font-size: 12px; }
+  .ramp { width: 120px; height: 8px; border-radius: 4px; display: inline-block; vertical-align: middle; margin: 0 6px; }
+  .golddot { width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px 2px var(--gold); display: inline-block; vertical-align: middle; margin-right: 6px; }
+  button { font: inherit; font-size: 12.5px; color: #1b1300; background: var(--gold); border: 0; border-radius: 6px; padding: 6px 12px; cursor: pointer; font-weight: 650; }
+  button.ghost { background: transparent; color: var(--text-primary); border: 1px solid var(--ring); font-weight: 500; }
+  #wrap { flex: 1; position: relative; min-height: 600px; }
+  svg { display: block; width: 100%; height: 100%; cursor: grab; }
+  #card { position: absolute; left: 24px; top: 12px; max-width: 330px; background: rgba(22,27,34,.92); border: 1px solid #5c4a12;
+          border-radius: 10px; padding: 12px 14px; font-size: 13px; box-shadow: 0 0 24px rgba(255,207,74,.12); }
+  #card .k { color: var(--gold); font-size: 11.5px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; margin-bottom: 4px; }
+  #card .q { font-weight: 600; margin-bottom: 6px; }
+  #card .m { color: var(--text-secondary); font-size: 12.5px; }
+  #card .path { color: var(--text-secondary); font-size: 11.5px; margin-top: 6px; }
+  #tip { position: fixed; pointer-events: none; max-width: 360px; background: var(--surface-1); color: var(--text-primary);
+         border: 1px solid var(--ring); border-radius: 8px; padding: 8px 10px; font-size: 12.5px; opacity: 0; transition: opacity .08s;
+         box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+  #tip .k { color: var(--text-secondary); font-size: 11.5px; }
+  @keyframes pulse { 0%,100% { opacity: .25; } 50% { opacity: .9; } }
+  .halo { animation: pulse 1.8s ease-in-out infinite; }
+  footer { color: var(--text-secondary); font-size: 12px; padding: 8px 24px 16px; }
+  footer a { color: var(--accent); }
+  @media (max-width: 700px) { #wrap { display: flex; flex-direction: column; } #card { position: static; order: -1; margin: 8px 16px; max-width: none; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>One memory, 1.2 million tokens deep</h1>
+  <p class="sub">The Dream Engine's memory tree for one LongMemEval-M test user: about 500 chat sessions, sorted while the engine "slept".
+    From the centre out: <b>topics</b> → <b>branches</b> → every remembered message on the rim.</p>
+</header>
+<div class="stats" id="stats"></div>
+<div class="bar">
+  <span>memories coloured by date: <span id="d0"></span><span class="ramp" id="ramp"></span><span id="d1"></span></span>
+  <span><span class="golddot"></span>the memories that together answer the test question</span>
+  <button id="findgold">Find the gold</button>
+  <button class="ghost" id="reset">Reset view</button>
+  <a href="lattice.html" style="color:#ffcf4a;font-weight:650">✦ Fly through it in 3D</a>
+  <span>scroll to zoom · drag to move · hover anything to read it</span>
+</div>
+<div id="wrap">
+  <svg id="viz" role="img" aria-label="Radial tree of the memory: topics in the centre ring, branches in the middle ring, 4,944 memories on the rim, the gold memories highlighted with its path from the centre"></svg>
+  <div id="card"></div>
+</div>
+<footer>Data: LongMemEval-M (public benchmark of synthetic chats, Wu et al. 2024), question 486. Tree built by the Dream Engine with a local 8B model, no cloud calls.
+  Source code is private. <a href="https://github.com/Mount-Euphoria/NeverEver">Back to the project page</a></footer>
+<div id="tip"></div>
+<script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+<script>
+const fmt = d3.format(",");
+const esc = s => String(s || "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const short = (s, n) => { s = String(s || "").split(" · ")[0]; return s.length > n ? s.slice(0, n - 1) + "…" : s; };
+Promise.all([d3.json("tree.json"), d3.json("tree_stats.json"), d3.json("gold.json")]).then(([data, st, gold]) => {
+  d3.select("#stats").selectAll("div").data([["memories", fmt(st.leaves)], ["branches", fmt(st.branches)], ["topics", fmt(st.topics)],
+      ["tokens of chat (approx.)", (st.approx_tokens / 1e6).toFixed(2) + "M"]]).join("div").attr("class", "stat")
+    .html(d => `<b>${d[1]}</b><span>${d[0]}</span>`);
+
+  const isTopic = c => c.children && c.children.length && c.children[0].children;
+  const loose = data.children.filter(c => !isTopic(c));
+  data = {name: data.name, children: [...data.children.filter(isTopic),
+          {name: `branches not yet grouped into a topic (${loose.length})`, loose: 1, children: loose}]};
+  const root = d3.hierarchy(data);
+  const leaves = root.leaves();
+  const days = leaves.map(d => d.data.date).filter(Boolean).sort();
+  const P = d3.timeParse("%Y-%m-%d"), t0 = P(days[0]), t1 = P(days[days.length - 1]);
+  const col = d3.scaleSequential(d3.interpolateRgb("#2f6fd0", "#bfe6ff")).domain([t0, t1]);
+  d3.select("#d0").text(days[0]); d3.select("#d1").text(days[days.length - 1]);
+  d3.select("#ramp").style("background", `linear-gradient(90deg, ${col(t0)}, ${col(t1)})`);
+
+  const wrap = document.getElementById("wrap");
+  const W = wrap.clientWidth, H = W < 700 ? W : Math.max(600, window.innerHeight - wrap.getBoundingClientRect().top - 50);
+  const R = Math.min(W, H) / 2 - (W < 700 ? 40 : 120);
+  d3.cluster().size([2 * Math.PI, R]).separation((a, b) => (a.parent === b.parent ? 1 : 3))(root);
+  const xy = d => [d.y * Math.cos(d.x - Math.PI / 2), d.y * Math.sin(d.x - Math.PI / 2)];
+
+  const svg = d3.select("#viz").attr("viewBox", [-W / 2, -H / 2, W, H]).style("height", H + "px");
+  const defs = svg.append("defs");
+  const glow = defs.append("filter").attr("id", "glow").attr("x", "-200%").attr("y", "-200%").attr("width", "500%").attr("height", "500%");
+  glow.append("feGaussianBlur").attr("stdDeviation", 4).attr("result", "b");
+  const m = glow.append("feMerge"); m.append("feMergeNode").attr("in", "b"); m.append("feMergeNode").attr("in", "SourceGraphic");
+  const g = svg.append("g");
+  const zoom = d3.zoom().scaleExtent([0.6, 40]).on("zoom", e => { g.attr("transform", e.transform); g.selectAll(".lbl").style("font-size", 11 / e.transform.k + "px").attr("stroke-width", 3 / e.transform.k); });
+  svg.call(zoom).on("dblclick.zoom", null);
+
+  const link = d3.linkRadial().angle(d => d.x).radius(d => d.y);
+  const tier = l => l.target.children ? (l.source.depth === 0 ? 0 : 1) : 2;
+  const L = root.links();
+  const style = [{c: "#8fb4ee", o: .9, w: 1.8}, {c: "#6d93cf", o: .35, w: .7}, {c: null, o: .09, w: .4}];
+  g.append("g").attr("fill", "none").selectAll("path").data(L.sort((a, b) => tier(b) - tier(a))).join("path")
+    .attr("d", link).attr("stroke", l => style[tier(l)].c || col(P(l.target.data.date) || t0))
+    .attr("stroke-opacity", l => style[tier(l)].o).attr("stroke-width", l => style[tier(l)].w);
+
+  const tip = d3.select("#tip");
+  const show = (e, html) => tip.style("opacity", 1).html(html).style("left", Math.min(e.clientX + 14, window.innerWidth - 380) + "px").style("top", (e.clientY + 14) + "px");
+  const hide = () => tip.style("opacity", 0);
+  const kind = d => d.children ? (d.depth === 0 ? "the whole memory" : d.height === 2 ? "topic" : "branch") : "memory";
+
+  // inner nodes
+  g.append("g").selectAll("circle").data(root.descendants().filter(d => d.children)).join("circle")
+    .attr("transform", d => `translate(${xy(d)})`).attr("r", d => d.depth === 0 ? 6 : d.height === 2 ? 4 : 2.2)
+    .attr("fill", d => d.depth === 0 ? "#f0f3f6" : d.height === 2 ? "#9cc2ff" : "#6f95d6")
+    .on("mousemove", (e, d) => show(e, `<div class="k">${kind(d)} · ${fmt(d.leaves().length)} memories</div><div>${esc(d.data.name)}</div>`))
+    .on("mouseout", hide);
+  // memories on the rim
+  g.append("g").selectAll("circle").data(leaves.filter(d => !d.data.gold)).join("circle")
+    .attr("transform", d => `translate(${xy(d)})`).attr("r", 1.7).attr("fill", d => col(P(d.data.date) || t0))
+    .on("mousemove", (e, d) => show(e, `<div class="k">memory · ${d.data.date || ""}</div><div>${esc(d.data.name)}</div>`))
+    .on("mouseout", hide);
+  // topic labels, written outward past the rim at each topic's angle
+  if (W >= 700) g.append("g").selectAll("text").data(root.children).join("text").attr("class", "lbl")
+    .attr("transform", d => { const a = d.x * 180 / Math.PI - 90; return `rotate(${a}) translate(${R + 8},0)` + (d.x > Math.PI ? " rotate(180)" : ""); })
+    .attr("dy", "0.32em").attr("text-anchor", d => d.x > Math.PI ? "end" : "start").style("font-size", "11px")
+    .attr("fill", d => d.data.loose ? "#a9b4c0" : "#e6edf3").attr("font-style", d => d.data.loose ? "italic" : null)
+    .attr("stroke", "#0d1117").attr("stroke-width", 3).attr("paint-order", "stroke").attr("pointer-events", "none")
+    .text(d => d.data.loose ? "not yet in a topic" : short(d.data.name, 24));
+
+  // the gold memory and its path from the centre
+  const GS = leaves.filter(d => d.data.gold);
+  if (GS.length) {
+    const pairs = new Map(), steps = new Set();
+    GS.forEach(G => { const ch = G.ancestors().reverse(); ch.slice(1).forEach((d, i) => pairs.set(d, {source: ch[i], target: d})); ch.slice(1, -1).forEach(d => steps.add(d)); });
+    const gl = g.append("g").attr("filter", "url(#glow)");
+    gl.selectAll("path").data([...pairs.values()]).join("path")
+      .attr("d", link).attr("fill", "none").attr("stroke", "#ffcf4a").attr("stroke-width", 2.6);
+    gl.selectAll("circle.step").data([...steps]).join("circle").attr("class", "step")
+      .attr("transform", d => `translate(${xy(d)})`).attr("r", 4.5).attr("fill", "#ffcf4a");
+    g.append("g").selectAll("circle").data(GS).join("circle").attr("class", "halo").attr("transform", d => `translate(${xy(d)})`)
+      .attr("r", 16).attr("fill", "#ffcf4a").attr("filter", "url(#glow)").attr("pointer-events", "none");
+    g.append("g").selectAll("circle").data(GS).join("circle").attr("transform", d => `translate(${xy(d)})`).attr("r", 6.5)
+      .attr("fill", "#ffe08a").attr("stroke", "#fff4cc").attr("stroke-width", 1.2).attr("filter", "url(#glow)")
+      .on("mousemove", (e, d) => show(e, `<div class="k" style="color:#ffcf4a">gold memory · ${d.data.date || ""}</div><div>${esc(d.data.name)}</div>`))
+      .on("mouseout", hide);
+    const nb = new Set(GS.map(d => d.parent)).size, nt = new Set(GS.map(d => d.parent.parent)).size;
+    d3.select("#card").html(`<div class="k">The test question</div><div class="q">"${esc(gold.question)}"</div>
+      <div class="m">Answer: <b style="color:#ffcf4a">${esc(gold.answer)}</b>. No single memory holds it: the pieces were said in <b>${GS.length} different chats</b>
+      and sit in <b>${nb} branches</b> of ${fmt(st.leaves)} memories. Recall has to find every gold dot and add them up.</div>
+      ${GS.map(d => `<div class="path">• ${esc(d.data.name.slice(0, 95))}…</div>`).join("")}`);
+    let gi = 0;
+    d3.select("#findgold").text(GS.length > 1 ? `Find the gold (1/${GS.length})` : "Find the gold").on("click", function () {
+      const G = GS[gi % GS.length], [x, y] = xy(G), k = 7; gi++;
+      svg.transition().duration(1200).call(zoom.transform, d3.zoomIdentity.translate(-x * k, -y * k).scale(k));
+      if (GS.length > 1) d3.select(this).text(`Find the gold (${(gi % GS.length) + 1}/${GS.length})`);
+    });
+  } else { d3.select("#card").remove(); d3.select("#findgold").remove(); }
+  d3.select("#reset").on("click", () => svg.transition().duration(800).call(zoom.transform, d3.zoomIdentity));
+});
+</script>
+</body>
+</html>
